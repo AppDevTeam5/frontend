@@ -12,11 +12,75 @@ struct ContentView: View {
         TabView {
             Tab("Home", systemImage: "house") { HomeView() }
             Tab("Friends", systemImage: "person.2") {
-                FriendsView(friendsModel: NetworkManager.shared.fetchFriends())
+                NavigationStack {
+                    FriendsTab()
+                }
             }
             Tab("Celebrate", systemImage: "party.popper") { CelebrateView() }
             Tab("Wishlists", systemImage: "gift") { WishlistsView() }
             Tab("Me", systemImage: "person") { MeView() }
+        }
+    }
+}
+
+private struct FriendsTab: View {
+    @State private var email = ""
+    @State private var password = ""
+    @State private var friends: FriendsModel?
+    @State private var message: String?
+    @State private var signingIn = false
+    private let api = NetworkManager.shared
+
+    var body: some View {
+        Group {
+            if api.sessionToken == nil {
+                Form {
+                    TextField("Email", text: $email)
+                        .keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    SecureField("Password", text: $password)
+                    Button("Sign in") {
+                        signingIn = true
+                        Task {
+                            defer { signingIn = false }
+                            do {
+                                try await api.login(email: email, password: password)
+                                password = ""
+                            } catch {
+                                message = error.localizedDescription
+                            }
+                        }
+                    }
+                    .disabled(signingIn || email.isEmpty || password.isEmpty)
+                    if let message { Text(message) }
+                }
+            } else if let friends {
+                FriendsView(friendsModel: friends)
+                    .refreshable { await loadFriends() }
+            } else if let message {
+                VStack {
+                    Text(message)
+                    Button("Retry") { Task { await loadFriends() } }
+                }
+            } else {
+                ProgressView()
+            }
+        }
+        .task(id: api.sessionToken) {
+            friends = nil
+            message = nil
+            if api.sessionToken != nil { await loadFriends() }
+        }
+    }
+
+    private func loadFriends() async {
+        message = nil
+        do {
+            friends = try await api.fetchFriends()
+        } catch {
+            guard !Task.isCancelled else { return }
+            friends = nil
+            message = error.localizedDescription
         }
     }
 }

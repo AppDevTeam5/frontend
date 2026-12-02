@@ -58,11 +58,18 @@ struct FriendsView: View {
             ScrollView {
                 LazyVStack(spacing: 10) {
                     ForEach(rows) { friend in
-                        friendRow(friend)
+                        NavigationLink {
+                            FriendProfileView(friend: friend)
+                        } label: {
+                            friendRow(friend).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }
         }
+        .navigationTitle("Friends")
+        .toolbarVisibility(.hidden, for: .navigationBar)
         .padding(20)
         .safeAreaInset(edge: .bottom, alignment: .trailing) {
             Label("Get ideas", systemImage: "sparkles")
@@ -85,12 +92,7 @@ struct FriendsView: View {
                 Text("\(friend.occasion) · \(when)").font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer(minLength: 4)
-            Text(friend.wishCount.map { "\($0) " + ($0 == 1 ? "wish" : "wishes") } ?? "No list yet")
-                .font(.caption)
-                .padding(.horizontal, 10).padding(.vertical, 4)
-                .overlay {
-                    Capsule().strokeBorder(.secondary, style: StrokeStyle(lineWidth: 0.6, dash: friend.wishCount == nil ? [2] : []))
-                }
+
         }
         .padding(14)
         .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder() }
