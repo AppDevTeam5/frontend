@@ -9,64 +9,18 @@ import SwiftUI
 
 struct ContentView: View {
     var body: some View {
-        TabView {
-            Tab("Home", systemImage: "house") {
-                NavigationStack {
-                    SignedInContent { HomeView() }
-                }
+        if NetworkManager.shared.sessionToken == nil {
+            NavigationStack {
+                SignInView()
+                    .navigationTitle("Evanescent")
             }
-            Tab("Friends", systemImage: "person.2") {
-                NavigationStack {
-                    SignedInContent { FriendsTab() }
-                }
-            }
-            Tab("Celebrate", systemImage: "party.popper") {
-                NavigationStack { SignedInContent { CelebrateView() } }
-            }
-            Tab("Wishlists", systemImage: "gift") {
-                NavigationStack { SignedInContent { WishlistsView() } }
-            }
-            Tab("Me", systemImage: "person") {
-                NavigationStack { SignedInContent { MeView() } }
-            }
-        }
-    }
-}
-
-private struct SignedInContent<Content: View>: View {
-    @ViewBuilder let content: () -> Content
-    @State private var email = ""
-    @State private var password = ""
-    @State private var message: String?
-    @State private var signingIn = false
-    private let api = NetworkManager.shared
-
-    var body: some View {
-        Group {
-            if api.sessionToken == nil {
-                Form {
-                    TextField("Email", text: $email)
-                        .keyboardType(.emailAddress).textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    SecureField("Password", text: $password)
-                    Button("Sign in") {
-                        signingIn = true
-                        Task {
-                            defer { signingIn = false }
-                            do {
-                                try await api.login(email: email, password: password)
-                                password = ""
-                            } catch {
-                                message = error.localizedDescription
-                            }
-                        }
-                    }
-                    .disabled(signingIn || email.isEmpty || password.isEmpty)
-                    if let message { Text(message) }
-                }
-                .navigationTitle("Evanescent")
-            } else {
-                content().id(api.sessionToken)
+        } else {
+            TabView {
+                Tab("Home", systemImage: "house") { NavigationStack { HomeView() } }
+                Tab("Friends", systemImage: "person.2") { NavigationStack { FriendsTab() } }
+                Tab("Celebrate", systemImage: "party.popper") { NavigationStack { CelebrateView() } }
+                Tab("Wishlists", systemImage: "gift") { NavigationStack { WishlistsView() } }
+                Tab("Me", systemImage: "person") { NavigationStack { MeView() } }
             }
         }
     }
@@ -91,11 +45,7 @@ private struct FriendsTab: View {
                 ProgressView()
             }
         }
-        .task(id: api.sessionToken) {
-            friends = nil
-            message = nil
-            if api.sessionToken != nil { await loadFriends() }
-        }
+        .task { await loadFriends() }
     }
 
     private func loadFriends() async {

@@ -11,6 +11,10 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Evanescent")
                         .font(.system(.largeTitle, design: .serif).weight(.bold))
+                    if let firstName = api.userName.split(separator: " ").first {
+                        Text("Hi, \(firstName)")
+                            .font(.headline)
+                    }
                     Text("Find a gift that feels like them.")
                         .foregroundStyle(.secondary)
                 }
@@ -53,6 +57,26 @@ struct HomeView: View {
                                     endPoint: .bottomTrailing
                                 ))
                         }
+                }
+
+                if let dates, dates.count > 1 {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Later in the next 30 days")
+                            .font(.headline)
+                        ForEach(dates.indices.dropFirst(), id: \.self) { index in
+                            let date = dates[index]
+                            HStack(spacing: 12) {
+                                OccasionMark(kind: date.kind)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(date.name).font(.headline)
+                                    Text(date.displayDate)
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             .frame(maxWidth: 560)

@@ -5,6 +5,7 @@ import Observation
 final class NetworkManager {
     static let shared = NetworkManager()
     private(set) var sessionToken: String?
+    private(set) var userName = ""
 
     private init() {}
 
@@ -21,7 +22,11 @@ final class NetworkManager {
         guard var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false) else {
             throw URLError(.badURL)
         }
-        if !query.isEmpty { components.queryItems = query }
+        if !query.isEmpty {
+            components.queryItems = query
+            components.percentEncodedQuery = components.percentEncodedQuery?
+                .replacingOccurrences(of: "+", with: "%2B")
+        }
         guard let url = components.url else { throw URLError(.badURL) }
         var request = URLRequest(url: url)
         request.httpMethod = method
@@ -36,17 +41,39 @@ final class NetworkManager {
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         guard (200..<300).contains(http.statusCode) else {
-            if http.statusCode == 401, token == sessionToken { sessionToken = nil }
+            if http.statusCode == 401, token == sessionToken {
+                sessionToken = nil
+                userName = ""
+            }
             throw (try? JSONDecoder().decode(ServerError.self, from: data))
                 ?? ServerError(error: "Server returned HTTP \(http.statusCode).")
         }
         return try JSONDecoder().decode(T.self, from: data)
     }
 
+    private struct Session: Decodable {
+        struct User: Decodable { let name: String }
+        let user: User
+        let session_token: String
+    }
+
     func login(email: String, password: String) async throws {
-        struct Session: Decodable { let session_token: String }
         let body = try JSONEncoder().encode(["email": email, "password": password])
         let session: Session = try await request("login/", method: "POST", body: body)
+        userName = session.user.name
+        sessionToken = session.session_token
+    }
+
+    func register(email: String, password: String) async throws {
+        struct Registration: Encodable {
+            let email, password, name: String
+            let birth_month = 1
+            let birth_day = 1
+        }
+        let name = email.components(separatedBy: "@").first ?? email
+        let body = try JSONEncoder().encode(Registration(email: email, password: password, name: name))
+        let session: Session = try await request("register/", method: "POST", body: body)
+        userName = session.user.name
         sessionToken = session.session_token
     }
 
@@ -115,7 +142,7 @@ final class NetworkManager {
 
     func upcomingDates() async throws -> [UpcomingDate] {
         struct Reply: Decodable { let upcoming: [UpcomingDate] }
-        let reply: Reply = try await request("upcoming/")
+        let reply: Reply = try await request("upcoming/", query: [URLQueryItem(name: "days", value: "30")])
         return reply.upcoming
     }
 
