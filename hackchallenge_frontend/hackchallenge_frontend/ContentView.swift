@@ -13,20 +13,24 @@ struct ContentView: View {
             Tab("Home", systemImage: "house") { HomeView() }
             Tab("Friends", systemImage: "person.2") {
                 NavigationStack {
-                    FriendsTab()
+                    SignedInContent { FriendsTab() }
                 }
             }
-            Tab("Celebrate", systemImage: "party.popper") { CelebrateView() }
+            Tab("Celebrate", systemImage: "party.popper") {
+                NavigationStack { SignedInContent { CelebrateView() } }
+            }
             Tab("Wishlists", systemImage: "gift") { WishlistsView() }
-            Tab("Me", systemImage: "person") { MeView() }
+            Tab("Me", systemImage: "person") {
+                NavigationStack { SignedInContent { MeView() } }
+            }
         }
     }
 }
 
-private struct FriendsTab: View {
+private struct SignedInContent<Content: View>: View {
+    @ViewBuilder let content: () -> Content
     @State private var email = ""
     @State private var password = ""
-    @State private var friends: FriendsModel?
     @State private var message: String?
     @State private var signingIn = false
     private let api = NetworkManager.shared
@@ -54,7 +58,21 @@ private struct FriendsTab: View {
                     .disabled(signingIn || email.isEmpty || password.isEmpty)
                     if let message { Text(message) }
                 }
-            } else if let friends {
+            } else {
+                content().id(api.sessionToken)
+            }
+        }
+    }
+}
+
+private struct FriendsTab: View {
+    @State private var friends: FriendsModel?
+    @State private var message: String?
+    private let api = NetworkManager.shared
+
+    var body: some View {
+        Group {
+            if let friends {
                 FriendsView(friendsModel: friends)
                     .refreshable { await loadFriends() }
             } else if let message {

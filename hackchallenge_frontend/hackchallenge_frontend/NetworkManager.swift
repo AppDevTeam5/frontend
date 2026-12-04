@@ -14,7 +14,7 @@ final class NetworkManager {
     }
 
     private func request<T: Decodable>(_ path: String, method: String = "GET",
-                                       body: [String: String]? = nil) async throws -> T {
+                                       body: Data? = nil) async throws -> T {
         let address = ProcessInfo.processInfo.environment["GIFT_API_URL"] ?? "http://localhost:8000"
         guard let base = URL(string: address) else { throw URLError(.badURL) }
         var request = URLRequest(url: base.appendingPathComponent("api/" + path))
@@ -24,7 +24,7 @@ final class NetworkManager {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
         if let body {
-            request.httpBody = try JSONEncoder().encode(body)
+            request.httpBody = body
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -39,7 +39,8 @@ final class NetworkManager {
 
     func login(email: String, password: String) async throws {
         struct Session: Decodable { let session_token: String }
-        let session: Session = try await request("login/", method: "POST", body: ["email": email, "password": password])
+        let body = try JSONEncoder().encode(["email": email, "password": password])
+        let session: Session = try await request("login/", method: "POST", body: body)
         sessionToken = session.session_token
     }
 
@@ -57,5 +58,37 @@ final class NetworkManager {
 
     func setClaim(for id: Int, reserved: Bool) async throws -> WishlistModel.Item {
         try await request("wishlist/\(id)/claim/", method: reserved ? "POST" : "DELETE")
+    }
+
+    func fetchProfile() async throws -> UserProfile {
+        try await request("me/")
+    }
+
+    func saveHobbies(_ hobbies: String) async throws -> UserProfile {
+        let body = try JSONEncoder().encode(["hobbies": hobbies])
+        return try await request("me/", method: "PATCH", body: body)
+    }
+
+    func upcomingDates() async throws -> [UpcomingDate] {
+        struct Reply: Decodable { let upcoming: [UpcomingDate] }
+        let reply: Reply = try await request("upcoming/")
+        return reply.upcoming
+    }
+
+    func specialDays() async throws -> [SpecialDay] {
+        struct Reply: Decodable { let special_days: [SpecialDay] }
+        let reply: Reply = try await request("special-days/")
+        return reply.special_days
+    }
+
+    func addSpecialDay(name: String, date: Date, recurring: Bool) async throws -> SpecialDay {
+        struct NewDay: Encodable { let name: String; let date: String; let recurring: Bool }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = .current
+        formatter.dateFormat = "yyyy-MM-dd"
+        let day = NewDay(name: name, date: formatter.string(from: date), recurring: recurring)
+        return try await request("special-days/", method: "POST", body: JSONEncoder().encode(day))
     }
 }
