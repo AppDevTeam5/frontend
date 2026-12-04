@@ -52,4 +52,25 @@ struct GiftIdea: Decodable, Identifiable {
     let title: String
     let price: Decimal?
     let reason: String
+    let fromWishlist: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, price, reason
+        case fromWishlist = "from_wishlist"
+    }
+}
+
+struct GiftPreferences: Encodable, Equatable {
+    var style: String?
+    var kind: String?
+    var activity: String?
+    var size: String?
+    var appeal: String?
+    var memory: String?
+    var maxPrice: Decimal?
+
+    enum CodingKeys: String, CodingKey {
+        case style, kind, activity, size, appeal, memory
+        case maxPrice = "max_price"
+    }
 }

@@ -102,11 +102,23 @@ final class NetworkManager {
         let _: FriendRequest = try await request("friends/requests/\(id)/accept/", method: "POST")
     }
 
-    func fetchGiftIdeas(personID: Int, occasion: String, refresh: Bool) async throws -> [GiftIdea] {
-        struct Request: Encodable { let occasion: String; let refresh: Bool }
-        struct Reply: Decodable { let suggestions: [GiftIdea] }
-        let body = try JSONEncoder().encode(Request(occasion: occasion, refresh: refresh))
+    func fetchGiftIdeas(personID: Int, occasion: String, refresh: Bool,
+                        preferences: GiftPreferences? = nil) async throws -> [GiftIdea] {
+        struct Request: Encodable {
+            let occasion: String
+            let refresh: Bool
+            let preferences: GiftPreferences?
+        }
+        struct Reply: Decodable {
+            let suggestions: [GiftIdea]
+            let questionnaire_applied: Bool?
+        }
+        let choices = preferences == GiftPreferences() ? nil : preferences
+        let body = try JSONEncoder().encode(Request(occasion: occasion, refresh: refresh, preferences: choices))
         let reply: Reply = try await request("people/\(personID)/suggestions/", method: "POST", body: body)
+        if choices != nil && reply.questionnaire_applied != true {
+            throw ServerError(error: "The gift questionnaire isn’t available on this server yet.")
+        }
         return reply.suggestions
     }
 
@@ -140,9 +152,17 @@ final class NetworkManager {
         return try await request("me/", method: "PATCH", body: body)
     }
 
-    func upcomingDates() async throws -> [UpcomingDate] {
-        struct Reply: Decodable { let upcoming: [UpcomingDate] }
-        let reply: Reply = try await request("upcoming/", query: [URLQueryItem(name: "days", value: "30")])
+    func upcomingDates(start: String? = nil, days: Int = 30) async throws -> [UpcomingDate] {
+        struct Reply: Decodable {
+            let upcoming: [UpcomingDate]
+            let start: String?
+        }
+        var query = [URLQueryItem(name: "days", value: String(days))]
+        if let start { query.append(URLQueryItem(name: "start", value: start)) }
+        let reply: Reply = try await request("upcoming/", query: query)
+        if let start, reply.start != start {
+            throw ServerError(error: "This server doesn’t support the month calendar yet.")
+        }
         return reply.upcoming
     }
 
@@ -154,12 +174,7 @@ final class NetworkManager {
 
     func addSpecialDay(name: String, date: Date, recurring: Bool) async throws -> SpecialDay {
         struct NewDay: Encodable { let name: String; let date: String; let recurring: Bool }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = .current
-        formatter.dateFormat = "yyyy-MM-dd"
-        let day = NewDay(name: name, date: formatter.string(from: date), recurring: recurring)
+        let day = NewDay(name: name, date: OccasionDate.key(for: date), recurring: recurring)
         return try await request("special-days/", method: "POST", body: JSONEncoder().encode(day))
     }
 }

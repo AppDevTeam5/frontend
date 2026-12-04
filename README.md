@@ -6,21 +6,30 @@ Evanescent is Team 5’s Cornell AppDev Hack Challenge iPhone app for planning g
 
 ## What you can do
 
-- See the next occasion on Home and track birthdays, dates, and yearly traditions in Celebrate. Browse the shared holiday calendar.
+- See upcoming occasions on Home. In Celebrate, browse a month calendar with birthdays, shared holidays, and personal dates, or switch to the agenda.
 - Save optional interests and gift hints on your friend card.
 - Search for friends, send and accept invites, and see a friend’s wishlist.
 - Add and remove items on your own wishlist, or reserve an item from a friend’s list.
-- Request gift ideas for a connected friend using their gift preferences and the occasion. Ask for another round to see more distinct ideas.
+- Open an occasion in Celebrate, pick a friend, and get gift ideas with the occasion filled in. Optionally choose a gift style, size, or spending limit. Exact matches to their wishlist get a **From their wishlist** badge.
+- Ask for another round to see more ideas.
 
 ## Screenshots
 
-[Home](docs/screenshots/home.png) · [Celebrate](docs/screenshots/celebrate.png)
+[Home](docs/screenshots/home.png) · [Celebrate](docs/screenshots/celebrate.png) · [Gift questionnaire](docs/screenshots/gift-questionnaire.png)
 
 ## Project requirements
 
 - **Navigation** uses SwiftUI tabs and navigation stacks.
-- **Scrolling** uses a list in Celebrate and a scroll view on Home.
-- **Networking** connects the SwiftUI client to Flask for sign-in, profiles, occasions, friends, and wishlists.
+- **Lists and grids** show the month calendar and agenda in Celebrate.
+- **Networking** connects SwiftUI to Flask for accounts, profiles, occasions, friends, wishlists, and gift suggestions.
+
+## Run the hosted demo
+
+1. Open `hackchallenge_frontend/hackchallenge_frontend.xcodeproj` in Xcode.
+2. Select the `hackchallenge_frontend` scheme and an iPhone simulator running iOS 26.4 or later.
+3. In **Product → Scheme → Edit Scheme → Run → Arguments → Environment Variables**, set `GIFT_API_URL` to `https://evanescent.34-173-227-17.sslip.io`.
+4. Run the app and choose **Register** or **Sign in**. To try the full gift flow, use two demo accounts. Stop and run the app again to switch accounts. Add a wish on one account, then send and accept a request through **Friends**.
+5. In **Celebrate**, open an occasion, pick your friend, and tap **Find gift ideas**. The questionnaire is optional.
 
 ## Run locally
 

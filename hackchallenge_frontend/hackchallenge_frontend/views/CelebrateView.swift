@@ -1,32 +1,61 @@
 import SwiftUI
 
 struct CelebrateView: View {
+    @State private var showingCalendar = true
+    @State private var selectedDate = Date.now
+    @State private var addingDay = false
+    @State private var reload = 0
+
+    var body: some View {
+        List {
+            Picker("View", selection: $showingCalendar) {
+                Text("Calendar").tag(true)
+                Text("Agenda").tag(false)
+            }
+            .pickerStyle(.segmented)
+            .listRowBackground(Color.clear)
+
+            if showingCalendar {
+                CelebrateCalendar(selectedDate: $selectedDate, reload: reload)
+            } else {
+                CelebrateAgenda(reload: reload)
+            }
+        }
+        .navigationTitle("Celebrate")
+        .toolbar {
+            Button("Add date", systemImage: "plus") { addingDay = true }
+        }
+        .sheet(isPresented: $addingDay) {
+            AddSpecialDayView(date: showingCalendar ? selectedDate : .now) { day in
+                if let date = OccasionDate.date(from: day.date) { selectedDate = date }
+                addingDay = false
+                reload += 1
+            }
+        }
+    }
+}
+
+private struct CelebrateAgenda: View {
+    let reload: Int
     @State private var upcoming: [UpcomingDate]?
     @State private var personalDays: [SpecialDay] = []
     @State private var sharedHolidays: [SpecialDay] = []
-    @State private var addingDay = false
-    @State private var reload = 0
+    @State private var retry = 0
     @State private var error: String?
     private let api = NetworkManager.shared
 
     var body: some View {
-        List {
+        Group {
             if let error {
                 Text(error)
-                Button("Try again") { reload += 1 }
+                Button("Try again") { retry += 1 }
             }
             Section("Next 30 days") {
                 if let upcoming {
                     if upcoming.isEmpty { Text("No upcoming dates in the next 30 days.") }
                     ForEach(upcoming.indices, id: \.self) { index in
                         let entry = upcoming[index]
-                        HStack(spacing: 12) {
-                            OccasionMark(kind: entry.kind)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(entry.name).font(.headline)
-                                Text(entry.displayDate).font(.subheadline).foregroundStyle(.secondary)
-                            }
-                        }
+                        OccasionGiftLink(occasion: entry)
                     }
                 } else if error == nil {
                     ProgressView("Loading dates…")
@@ -62,18 +91,7 @@ struct CelebrateView: View {
                 }
             }
         }
-        .navigationTitle("Celebrate")
-        .toolbar {
-            Button("Add date", systemImage: "plus") { addingDay = true }
-        }
-        .sheet(isPresented: $addingDay) {
-            AddSpecialDayView { day in
-                personalDays.append(day)
-                addingDay = false
-                reload += 1
-            }
-        }
-        .task(id: reload) {
+        .task(id: [reload, retry]) {
             error = nil
             do {
                 let entries = try await api.upcomingDates()
@@ -93,10 +111,15 @@ private struct AddSpecialDayView: View {
     let onSave: (SpecialDay) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
-    @State private var date = Date()
+    @State private var date: Date
     @State private var recurring = true
     @State private var saving = false
     @State private var error: String?
+
+    init(date: Date, onSave: @escaping (SpecialDay) -> Void) {
+        _date = State(initialValue: date)
+        self.onSave = onSave
+    }
 
     var body: some View {
         NavigationStack {

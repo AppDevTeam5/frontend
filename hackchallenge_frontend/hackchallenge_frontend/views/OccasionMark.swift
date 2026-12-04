@@ -3,7 +3,7 @@ import SwiftUI
 struct OccasionMark: View {
     let kind: String?
 
-    private var symbol: (icon: String, tint: Color) {
+    static func style(for kind: String?) -> (icon: String, tint: Color) {
         switch kind {
         case "birthday": ("birthday.cake.fill", .pink)
         case "festival": ("sparkles", .orange)
@@ -13,6 +13,7 @@ struct OccasionMark: View {
     }
 
     var body: some View {
+        let symbol = Self.style(for: kind)
         Image(systemName: symbol.icon)
             .font(.body.weight(.semibold))
             .foregroundStyle(symbol.tint)
