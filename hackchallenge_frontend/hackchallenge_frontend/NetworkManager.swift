@@ -5,6 +5,7 @@ import Observation
 final class NetworkManager {
     static let shared = NetworkManager()
     private(set) var sessionToken: String?
+    private(set) var userName = ""
 
     private init() {}
 
@@ -14,10 +15,19 @@ final class NetworkManager {
     }
 
     private func request<T: Decodable>(_ path: String, method: String = "GET",
-                                       body: Data? = nil) async throws -> T {
+                                       body: Data? = nil, query: [URLQueryItem] = []) async throws -> T {
         let address = ProcessInfo.processInfo.environment["GIFT_API_URL"] ?? "http://localhost:8000"
         guard let base = URL(string: address) else { throw URLError(.badURL) }
-        var request = URLRequest(url: base.appendingPathComponent("api/" + path))
+        var url = base.appendingPathComponent("api/" + path)
+        if !query.isEmpty {
+            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+            components?.queryItems = query
+            let encoded = components?.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+            components?.percentEncodedQuery = encoded
+            guard let result = components?.url else { throw URLError(.badURL) }
+            url = result
+        }
+        var request = URLRequest(url: url)
         request.httpMethod = method
         let token = sessionToken
         if let token {
@@ -37,11 +47,47 @@ final class NetworkManager {
         return try JSONDecoder().decode(T.self, from: data)
     }
 
+    private struct Session: Decodable {
+        struct User: Decodable { let name: String }
+        let user: User
+        let session_token: String
+    }
+
     func login(email: String, password: String) async throws {
-        struct Session: Decodable { let session_token: String }
         let body = try JSONEncoder().encode(["email": email, "password": password])
         let session: Session = try await request("login/", method: "POST", body: body)
+        userName = session.user.name
         sessionToken = session.session_token
+    }
+
+    func register(email: String, password: String) async throws {
+        struct Registration: Encodable {
+            let email, password, name: String
+            let birth_month = 1
+            let birth_day = 1
+        }
+        let name = email.components(separatedBy: "@").first ?? email
+        let body = try JSONEncoder().encode(Registration(email: email, password: password, name: name))
+        let session: Session = try await request("register/", method: "POST", body: body)
+        userName = session.user.name
+        sessionToken = session.session_token
+    }
+
+    func invite(email: String) async throws {
+        struct IDResponse: Decodable { let id: Int }
+        struct Search: Decodable { let users: [IDResponse] }
+        let result: Search = try await request("users/search/", query: [URLQueryItem(name: "email", value: email)])
+        guard let user = result.users.first else {
+            throw ServerError(error: "No account found with that email.")
+        }
+        let body = try JSONEncoder().encode(["user_id": user.id])
+        let _: IDResponse = try await request("friends/requests/", method: "POST", body: body)
+    }
+
+    func fetchUpcoming() async throws -> [EventsModel] {
+        struct Response: Decodable { let upcoming: [EventsModel] }
+        let response: Response = try await request("upcoming/", query: [URLQueryItem(name: "days", value: "30")])
+        return response.upcoming
     }
 
     func fetchFriends() async throws -> FriendsModel {

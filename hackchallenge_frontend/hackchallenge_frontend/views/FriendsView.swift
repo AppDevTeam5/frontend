@@ -5,6 +5,10 @@ struct FriendsView: View {
 
     @State private var selectedFilter = "By next occasion"
     @State private var searchText = ""
+    @State private var showingInvite = false
+    @State private var inviteEmail = ""
+    @State private var inviteError: String?
+    @State private var sendingInvite = false
 
     private var rows: [FriendsModel.Friend] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -27,8 +31,15 @@ struct FriendsView: View {
             HStack {
                 Text("Friends").font(.title.bold())
                 Spacer()
-                Text("+ Invite").fontWeight(.semibold).padding(12)
-                    .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder() }
+                Button {
+                    inviteError = nil
+                    inviteEmail = ""
+                    showingInvite = true
+                } label: {
+                    Text("+ Invite").fontWeight(.semibold).padding(12)
+                        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder() }
+                }
+                .buttonStyle(.plain)
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -68,6 +79,27 @@ struct FriendsView: View {
                 }
             }
         }
+        .sheet(isPresented: $showingInvite) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Enter email").font(.headline)
+                TextField("Email", text: $inviteEmail)
+                    .textFieldStyle(.roundedBorder)
+                    .keyboardType(.emailAddress)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                if let inviteError { Text(inviteError).foregroundStyle(.red) }
+                HStack {
+                    Button("Close") { showingInvite = false }
+                    Spacer()
+                    Button("Send invite") { sendInvite() }
+                        .disabled(inviteEmail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .padding()
+            .disabled(sendingInvite)
+            .interactiveDismissDisabled(sendingInvite)
+            .presentationDetents([.height(210), .medium])
+        }
         .navigationTitle("Friends")
         .toolbarVisibility(.hidden, for: .navigationBar)
         .padding(20)
@@ -77,6 +109,21 @@ struct FriendsView: View {
                 .foregroundStyle(Color(.systemBackground))
                 .background(Color.primary, in: Capsule())
                 .padding(.trailing, 16).padding(.bottom, 8)
+        }
+    }
+
+    private func sendInvite() {
+        guard !sendingInvite else { return }
+        sendingInvite = true
+        inviteError = nil
+        Task {
+            defer { sendingInvite = false }
+            do {
+                try await NetworkManager.shared.invite(email: inviteEmail.trimmingCharacters(in: .whitespacesAndNewlines))
+                showingInvite = false
+            } catch {
+                inviteError = error.localizedDescription
+            }
         }
     }
 
