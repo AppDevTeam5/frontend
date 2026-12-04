@@ -8,14 +8,15 @@ struct GiftIdeasView: View {
     @State private var ideas: [GiftIdea] = []
     @State private var loading = false
     @State private var error: String?
+    @State private var notice: String?
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     TextField("What are you celebrating?", text: $occasion)
-                        .onChange(of: occasion) { ideas = []; error = nil }
-                    Button(ideas.isEmpty ? "Find gift ideas" : "Find fresh ideas") {
+                        .onChange(of: occasion) { ideas = []; error = nil; notice = nil }
+                    Button(ideas.isEmpty ? "Find gift ideas" : "Show more ideas") {
                         Task { await generate() }
                     }
                 } header: {
@@ -28,6 +29,7 @@ struct GiftIdeasView: View {
                     ProgressView("Finding ideas…")
                 }
                 if let error { Text(error).foregroundStyle(.secondary) }
+                if let notice { Text(notice).foregroundStyle(.secondary) }
                 if !ideas.isEmpty {
                     Section("Gift ideas") {
                         ForEach(ideas) { idea in
@@ -57,14 +59,24 @@ struct GiftIdeasView: View {
         loading = true
         defer { loading = false }
         error = nil
+        notice = nil
         do {
-            ideas = try await NetworkManager.shared.fetchGiftIdeas(
+            let batch = try await NetworkManager.shared.fetchGiftIdeas(
                 personID: personID,
                 occasion: occasion.trimmingCharacters(in: .whitespacesAndNewlines),
-                refresh: true
+                refresh: !ideas.isEmpty
             )
+            var seen = Set(ideas.map { normalizedTitle($0.title) })
+            let added = batch.filter { seen.insert(normalizedTitle($0.title)).inserted }
+            ideas.append(contentsOf: added)
+            if added.isEmpty { notice = "No new ideas came back. Try again or add an occasion." }
         } catch {
             self.error = error.localizedDescription
         }
+    }
+
+    private func normalizedTitle(_ title: String) -> String {
+        title.trimmingCharacters(in: .whitespacesAndNewlines)
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
     }
 }

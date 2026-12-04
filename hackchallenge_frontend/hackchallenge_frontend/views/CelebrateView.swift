@@ -3,6 +3,7 @@ import SwiftUI
 struct CelebrateView: View {
     @State private var upcoming: [UpcomingDate]?
     @State private var personalDays: [SpecialDay] = []
+    @State private var sharedHolidays: [SpecialDay] = []
     @State private var addingDay = false
     @State private var reload = 0
     @State private var error: String?
@@ -19,7 +20,13 @@ struct CelebrateView: View {
                     if upcoming.isEmpty { Text("No upcoming dates in the next 30 days.") }
                     ForEach(upcoming.indices, id: \.self) { index in
                         let entry = upcoming[index]
-                        LabeledContent(entry.name, value: entry.date)
+                        HStack(spacing: 12) {
+                            OccasionMark(kind: entry.kind)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(entry.name).font(.headline)
+                                Text(entry.displayDate).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }
                     }
                 } else if error == nil {
                     ProgressView("Loading dates…")
@@ -32,9 +39,25 @@ struct CelebrateView: View {
                 ForEach(personalDays) { day in
                     VStack(alignment: .leading) {
                         Text(day.name)
-                        Text(day.recurring ? "\(day.date) · Every year" : day.date)
+                        Text(day.recurring ? "\(day.displayDate) · Every year" : day.displayDate)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            Section("Shared holiday calendar") {
+                if sharedHolidays.isEmpty && upcoming != nil {
+                    Text("Shared holidays will appear here once added to the calendar.")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(sharedHolidays) { day in
+                    HStack(spacing: 12) {
+                        OccasionMark(kind: "festival")
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(day.name).font(.headline)
+                            Text(day.recurring ? "\(day.displayDate) · Every year" : day.displayDate)
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
                     }
                 }
             }
@@ -58,6 +81,7 @@ struct CelebrateView: View {
                 try Task.checkCancellation()
                 upcoming = entries
                 personalDays = days.filter { !$0.shared }
+                sharedHolidays = days.filter(\.isCurrentHoliday)
             } catch {
                 if !Task.isCancelled { self.error = error.localizedDescription }
             }

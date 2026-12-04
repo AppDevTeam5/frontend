@@ -6,11 +6,11 @@ Evanescent is Team 5’s Cornell AppDev Hack Challenge iPhone app for planning g
 
 ## What you can do
 
-- See the next occasion on Home and track birthdays, dates, and yearly traditions in Celebrate.
+- See the next occasion on Home and track birthdays, dates, and yearly traditions in Celebrate. Browse the shared holiday calendar.
 - Save optional interests and gift hints on your friend card.
 - Search for friends, send and accept invites, and see a friend’s wishlist.
 - Add and remove items on your own wishlist, or reserve an item from a friend’s list.
-- Request gift ideas for a connected friend using their gift preferences and the occasion.
+- Request gift ideas for a connected friend using their gift preferences and the occasion. Ask for another round to see more distinct ideas.
 
 ## Screenshots
 

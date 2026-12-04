@@ -9,14 +9,9 @@ struct UserProfile: Decodable {
 struct UpcomingDate: Decodable {
     let name: String
     let date: String
+    let kind: String?
 
-    var displayDate: String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.date(from: date)?.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) ?? date
-    }
+    var displayDate: String { OccasionDate.label(for: date) }
 }
 
 struct SpecialDay: Decodable, Identifiable {
@@ -25,4 +20,28 @@ struct SpecialDay: Decodable, Identifiable {
     let date: String
     let recurring: Bool
     let shared: Bool
+
+    var displayDate: String { OccasionDate.label(for: date, recurring: recurring) }
+
+    var isCurrentHoliday: Bool {
+        shared && (recurring || date >= OccasionDate.today)
+    }
+}
+
+private enum OccasionDate {
+    private static let formatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+
+    static var today: String { formatter.string(from: .now) }
+
+    static func label(for isoDate: String, recurring: Bool = false) -> String {
+        guard let date = formatter.date(from: isoDate) else { return isoDate }
+        if recurring { return date.formatted(.dateTime.month(.abbreviated).day()) }
+        return date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year())
+    }
 }

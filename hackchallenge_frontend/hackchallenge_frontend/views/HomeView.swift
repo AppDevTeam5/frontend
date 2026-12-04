@@ -17,9 +17,12 @@ struct HomeView: View {
                 .accessibilityElement(children: .combine)
 
                 VStack(alignment: .leading, spacing: 12) {
-                    Label("Coming up next", systemImage: "calendar")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.accentColor)
+                    HStack(spacing: 12) {
+                        OccasionMark(kind: dates?.first?.kind)
+                        Text("Coming up next")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
+                    }
                     if let date = dates?.first {
                         Text(date.name).font(.title2.bold())
                         Text(date.displayDate).foregroundStyle(.secondary)
@@ -39,7 +42,18 @@ struct HomeView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(20)
-                .background(.background, in: RoundedRectangle(cornerRadius: 22))
+                .background {
+                    RoundedRectangle(cornerRadius: 22)
+                        .fill(.background)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 22)
+                                .fill(LinearGradient(
+                                    colors: [Color.accentColor.opacity(0.15), Color.orange.opacity(0.10)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ))
+                        }
+                }
             }
             .frame(maxWidth: 560)
             .padding(22)
