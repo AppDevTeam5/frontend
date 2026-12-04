@@ -5,6 +5,7 @@ struct FriendProfileView: View {
     @State private var wishlist: WishlistModel?
     @State private var message: String?
     @State private var changingClaim = false
+    @State private var showingIdeas = false
 
     var body: some View {
         ScrollView {
@@ -19,11 +20,10 @@ struct FriendProfileView: View {
                     }
                 }
 
-                Label("Get gift ideas", systemImage: "sparkles")
-                    .font(.subheadline.bold())
-                    .frame(maxWidth: .infinity).padding(.vertical, 12)
-                    .foregroundStyle(Color(.systemBackground))
-                    .background(.primary, in: RoundedRectangle(cornerRadius: 10))
+                if friend.personID != nil {
+                    Button("Get gift ideas", systemImage: "sparkles") { showingIdeas = true }
+                        .buttonStyle(.borderedProminent)
+                }
 
                 if let message {
                     Text(message)
@@ -46,7 +46,11 @@ struct FriendProfileView: View {
         .task(id: friend.id) { await loadWishlist() }
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.visible, for: .navigationBar)
-        .toolbar { Image(systemName: "ellipsis") }
+        .sheet(isPresented: $showingIdeas) {
+            if let personID = friend.personID {
+                GiftIdeasView(personID: personID, name: friend.name)
+            }
+        }
     }
 
     private func loadWishlist() async {

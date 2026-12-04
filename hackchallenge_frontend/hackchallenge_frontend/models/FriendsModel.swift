@@ -9,6 +9,7 @@ struct FriendsModel: Decodable {
         let name: String
         let birthMonth: Int
         let birthDay: Int
+        let personID: Int?
         // Optional display details supplied by the mock feed.
         var occasion = "Birthday"
         var occasionDate: Date?
@@ -29,6 +30,26 @@ struct FriendsModel: Decodable {
             case id, name
             case birthMonth = "birth_month"
             case birthDay = "birth_day"
+            case personID = "person_id"
         }
     }
+}
+
+struct FriendSearchResult: Decodable, Identifiable {
+    let id: Int
+    let name: String
+    let friend_status: String?
+}
+
+struct FriendRequest: Decodable, Identifiable {
+    struct Person: Decodable { let name: String }
+    let id: Int
+    let requester: Person
+}
+
+struct GiftIdea: Decodable, Identifiable {
+    let id: Int
+    let title: String
+    let price: Decimal?
+    let reason: String
 }

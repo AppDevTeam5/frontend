@@ -2,9 +2,11 @@ import SwiftUI
 
 struct FriendsView: View {
     let friendsModel: FriendsModel
+    let onFriendsChanged: () async -> Void
 
     @State private var selectedFilter = "By next occasion"
     @State private var searchText = ""
+    @State private var showingInvites = false
 
     private var rows: [FriendsModel.Friend] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -27,8 +29,8 @@ struct FriendsView: View {
             HStack {
                 Text("Friends").font(.title.bold())
                 Spacer()
-                Text("+ Invite").fontWeight(.semibold).padding(12)
-                    .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder() }
+                Button("Invite", systemImage: "person.badge.plus") { showingInvites = true }
+                    .buttonStyle(.bordered)
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -71,12 +73,8 @@ struct FriendsView: View {
         .navigationTitle("Friends")
         .toolbarVisibility(.hidden, for: .navigationBar)
         .padding(20)
-        .safeAreaInset(edge: .bottom, alignment: .trailing) {
-            Label("Get ideas", systemImage: "sparkles")
-                .font(.subheadline.bold()).padding()
-                .foregroundStyle(Color(.systemBackground))
-                .background(Color.primary, in: Capsule())
-                .padding(.trailing, 16).padding(.bottom, 8)
+        .sheet(isPresented: $showingInvites) {
+            FriendInvitesView(onAccepted: onFriendsChanged)
         }
     }
 

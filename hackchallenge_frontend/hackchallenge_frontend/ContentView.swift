@@ -10,7 +10,11 @@ import SwiftUI
 struct ContentView: View {
     var body: some View {
         TabView {
-            Tab("Home", systemImage: "house") { HomeView() }
+            Tab("Home", systemImage: "house") {
+                NavigationStack {
+                    SignedInContent { HomeView() }
+                }
+            }
             Tab("Friends", systemImage: "person.2") {
                 NavigationStack {
                     SignedInContent { FriendsTab() }
@@ -19,7 +23,9 @@ struct ContentView: View {
             Tab("Celebrate", systemImage: "party.popper") {
                 NavigationStack { SignedInContent { CelebrateView() } }
             }
-            Tab("Wishlists", systemImage: "gift") { WishlistsView() }
+            Tab("Wishlists", systemImage: "gift") {
+                NavigationStack { SignedInContent { WishlistsView() } }
+            }
             Tab("Me", systemImage: "person") {
                 NavigationStack { SignedInContent { MeView() } }
             }
@@ -58,6 +64,7 @@ private struct SignedInContent<Content: View>: View {
                     .disabled(signingIn || email.isEmpty || password.isEmpty)
                     if let message { Text(message) }
                 }
+                .navigationTitle("Evanescent")
             } else {
                 content().id(api.sessionToken)
             }
@@ -73,7 +80,7 @@ private struct FriendsTab: View {
     var body: some View {
         Group {
             if let friends {
-                FriendsView(friendsModel: friends)
+                FriendsView(friendsModel: friends, onFriendsChanged: loadFriends)
                     .refreshable { await loadFriends() }
             } else if let message {
                 VStack {

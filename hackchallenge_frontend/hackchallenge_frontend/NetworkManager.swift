@@ -14,10 +14,16 @@ final class NetworkManager {
     }
 
     private func request<T: Decodable>(_ path: String, method: String = "GET",
-                                       body: Data? = nil) async throws -> T {
+                                       body: Data? = nil, query: [URLQueryItem] = []) async throws -> T {
         let address = ProcessInfo.processInfo.environment["GIFT_API_URL"] ?? "http://localhost:8000"
         guard let base = URL(string: address) else { throw URLError(.badURL) }
-        var request = URLRequest(url: base.appendingPathComponent("api/" + path))
+        let endpoint = base.appendingPathComponent("api/" + path)
+        guard var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false) else {
+            throw URLError(.badURL)
+        }
+        if !query.isEmpty { components.queryItems = query }
+        guard let url = components.url else { throw URLError(.badURL) }
+        var request = URLRequest(url: url)
         request.httpMethod = method
         let token = sessionToken
         if let token {
@@ -48,12 +54,50 @@ final class NetworkManager {
         try await request("friends/")
     }
 
+    func searchPeople(_ name: String) async throws -> [FriendSearchResult] {
+        struct Reply: Decodable { let users: [FriendSearchResult] }
+        let reply: Reply = try await request("users/search/", query: [URLQueryItem(name: "q", value: name)])
+        return reply.users
+    }
+
+    func receivedFriendRequests() async throws -> [FriendRequest] {
+        struct Reply: Decodable { let received: [FriendRequest] }
+        let reply: Reply = try await request("friends/requests/")
+        return reply.received
+    }
+
+    func inviteFriend(id: Int) async throws {
+        let body = try JSONEncoder().encode(["user_id": id])
+        let _: FriendRequest = try await request("friends/requests/", method: "POST", body: body)
+    }
+
+    func acceptFriendRequest(id: Int) async throws {
+        let _: FriendRequest = try await request("friends/requests/\(id)/accept/", method: "POST")
+    }
+
+    func fetchGiftIdeas(personID: Int, occasion: String, refresh: Bool) async throws -> [GiftIdea] {
+        struct Request: Encodable { let occasion: String; let refresh: Bool }
+        struct Reply: Decodable { let suggestions: [GiftIdea] }
+        let body = try JSONEncoder().encode(Request(occasion: occasion, refresh: refresh))
+        let reply: Reply = try await request("people/\(personID)/suggestions/", method: "POST", body: body)
+        return reply.suggestions
+    }
+
     func fetchWishlist(for friendID: Int) async throws -> WishlistModel {
         try await request("users/\(friendID)/wishlist/")
     }
 
     func fetchWishlist() async throws -> WishlistModel {
         try await request("wishlist/")
+    }
+
+    func addWish(name: String, note: String) async throws -> WishlistModel.Item {
+        let body = try JSONEncoder().encode(["name": name, "note": note])
+        return try await request("wishlist/", method: "POST", body: body)
+    }
+
+    func removeWish(id: Int) async throws {
+        let _: WishlistModel.Item = try await request("wishlist/\(id)/", method: "DELETE")
     }
 
     func setClaim(for id: Int, reserved: Bool) async throws -> WishlistModel.Item {
@@ -64,8 +108,8 @@ final class NetworkManager {
         try await request("me/")
     }
 
-    func saveHobbies(_ hobbies: String) async throws -> UserProfile {
-        let body = try JSONEncoder().encode(["hobbies": hobbies])
+    func updateProfile(hobbies: String, giftNotes: String) async throws -> UserProfile {
+        let body = try JSONEncoder().encode(["hobbies": hobbies, "additional_info": giftNotes])
         return try await request("me/", method: "PATCH", body: body)
     }
 
