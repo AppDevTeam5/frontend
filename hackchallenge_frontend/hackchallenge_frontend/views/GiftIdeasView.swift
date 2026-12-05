@@ -11,6 +11,8 @@ struct GiftIdeasView: View {
     @State private var budget: String?
     @State private var customBudget = ""
     @State private var ideas: [GiftIdea] = []
+    @State private var savedIdeas: [GiftIdea] = []
+    @State private var savedIdeasError: String?
     @State private var loading = false
     @State private var error: String?
     @State private var notice: String?
@@ -119,26 +121,26 @@ struct GiftIdeasView: View {
                 if !ideas.isEmpty {
                     Section("Gift ideas") {
                         ForEach(ideas) { idea in
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text(idea.title).font(.headline)
-                                if idea.fromWishlist == true {
-                                    Label("From their wishlist", systemImage: "heart.fill")
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(Color.accentColor)
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 4)
-                                        .background(Color.accentColor.opacity(0.10), in: Capsule())
-                                }
-                                if let price = idea.price {
-                                    Text(price, format: .currency(code: "USD"))
-                                        .foregroundStyle(Color.accentColor)
-                                }
-                                Text(idea.reason).foregroundStyle(.secondary)
-                            }
+                            SuggestionCard(idea: idea, canPlanGift: true, onChange: changeIdea)
                         }
                     }
                 }
+                let savedOnly = savedIdeas.filter { saved in !ideas.contains { $0.id == saved.id } }
+                if !savedOnly.isEmpty {
+                    Section("Saved ideas") {
+                        ForEach(savedOnly) { idea in
+                            SuggestionCard(idea: idea, canPlanGift: true, onChange: changeIdea)
+                        }
+                    }
+                }
+                if let savedIdeasError {
+                    Section {
+                        Text(savedIdeasError).foregroundStyle(.secondary)
+                        Button("Retry loading saved ideas") { Task { await loadSavedIdeas() } }
+                    }
+                }
             }
+            .task { await loadSavedIdeas() }
             .navigationTitle("Gift ideas")
             .onChange(of: occasion) { resetIdeas() }
             .onChange(of: preferences) { resetIdeas() }
@@ -147,6 +149,33 @@ struct GiftIdeasView: View {
                     Button("Done") { dismiss() }
                 }
             }
+        }
+    }
+
+    private func loadSavedIdeas() async {
+        savedIdeasError = nil
+        do {
+            let latest = try await NetworkManager.shared.savedGiftIdeas(personID: personID)
+            try Task.checkCancellation()
+            savedIdeas = latest
+        } catch {
+            if !Task.isCancelled { savedIdeasError = error.localizedDescription }
+        }
+    }
+
+    private func changeIdea(_ updated: GiftIdea) {
+        if updated.status == "dismissed" {
+            ideas.removeAll { $0.id == updated.id }
+            savedIdeas.removeAll { $0.id == updated.id }
+            return
+        }
+        if let index = ideas.firstIndex(where: { $0.id == updated.id }) {
+            ideas[index] = updated
+        }
+        if let index = savedIdeas.firstIndex(where: { $0.id == updated.id }) {
+            savedIdeas[index] = updated
+        } else if updated.status == "saved" {
+            savedIdeas.insert(updated, at: 0)
         }
     }
 

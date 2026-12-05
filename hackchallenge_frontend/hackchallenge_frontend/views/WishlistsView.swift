@@ -3,6 +3,7 @@ import SwiftUI
 struct WishlistsView: View {
     @State private var items: [WishlistModel.Item]?
     @State private var adding = false
+    @State private var editing: WishlistModel.Item?
     @State private var pendingDelete: WishlistModel.Item?
     @State private var deleting = false
     @State private var error: String?
@@ -33,6 +34,11 @@ struct WishlistsView: View {
                 ForEach(items) { item in
                     WishCard(item: item)
                         .wishlistRow()
+                        .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                            Button("Edit", systemImage: "pencil") { editing = item }
+                                .disabled(deleting)
+                        }
+                        .accessibilityAction(named: Text("Edit wish")) { editing = item }
                         .swipeActions {
                             Button("Remove", role: .destructive) { pendingDelete = item }
                                 .disabled(deleting)
@@ -54,6 +60,15 @@ struct WishlistsView: View {
                 if items == nil { items = [] }
                 items?.insert(item, at: 0)
                 adding = false
+            }
+            .presentationDragIndicator(.visible)
+        }
+        .sheet(item: $editing) { wish in
+            AddWishView(item: wish) { saved in
+                if let index = items?.firstIndex(where: { $0.id == saved.id }) {
+                    items?[index] = saved
+                }
+                editing = nil
             }
             .presentationDragIndicator(.visible)
         }
@@ -111,12 +126,7 @@ private struct WishCard: View {
     }
 
     private var thumbnail: some View {
-        Image("DesignWishGift")
-            .renderingMode(.template)
-            .foregroundStyle(EvanescentStyle.muted)
-            .frame(width: 76, height: 76)
-            .background(EvanescentStyle.blush, in: .rect(cornerRadius: 15))
-            .accessibilityHidden(true)
+        GiftPhoto(source: item.imageURL, size: 76)
     }
 
     private var details: some View {
@@ -172,20 +182,32 @@ private struct WishCard: View {
 }
 
 private struct AddWishView: View {
+    let item: WishlistModel.Item?
     let onAdd: (WishlistModel.Item) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
-    @State private var note = ""
-    @State private var link = ""
-    @State private var priceText = ""
+    @State private var name: String
+    @State private var note: String
+    @State private var link: String
+    @State private var photo: String
+    @State private var priceText: String
     @State private var saving = false
     @State private var message: String?
+
+    init(item: WishlistModel.Item? = nil, onAdd: @escaping (WishlistModel.Item) -> Void) {
+        self.item = item
+        self.onAdd = onAdd
+        _name = State(initialValue: item?.name ?? "")
+        _note = State(initialValue: item?.note ?? "")
+        _link = State(initialValue: item?.url ?? "")
+        _photo = State(initialValue: item?.imageURL ?? "")
+        _priceText = State(initialValue: item?.price?.formatted(.number.grouping(.never)) ?? "")
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 15) {
                 HStack {
-                    Text("Make a Wish")
+                    Text(item == nil ? "Make a Wish" : "Edit Wish")
                         .font(EvanescentStyle.font(27, .bold, relativeTo: .title))
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 10)
@@ -206,6 +228,15 @@ private struct AddWishView: View {
                         .textContentType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                }
+                field("Photo URL (optional)") {
+                    TextField("Photo URL, optional", text: $photo, prompt: hint("https://"))
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                }
+                if WishlistModel.photoURL(photo) != nil {
+                    GiftPhoto(source: photo, size: 72)
                 }
                 field("Name") {
                     TextField("Name", text: $name, prompt: hint("What would you like?"))
@@ -285,7 +316,8 @@ private struct AddWishView: View {
         message = nil
         let trimmedLink = link.trimmingCharacters(in: .whitespacesAndNewlines)
         let url = WishlistModel.webURL(trimmedLink)
-        guard trimmedLink.isEmpty || url != nil else {
+        let existingURL = item?.url.flatMap { $0 == trimmedLink ? $0 : nil }
+        guard trimmedLink.isEmpty || url != nil || existingURL != nil else {
             message = "Enter a product link starting with https:// or http://."
             return
         }
@@ -296,16 +328,25 @@ private struct AddWishView: View {
             return
         }
 
+        let photoLink = photo.trimmingCharacters(in: .whitespacesAndNewlines)
+        let photoURL = WishlistModel.photoURL(photoLink)
+        guard photoLink.isEmpty || photoURL != nil else {
+            message = "Enter an HTTPS image link."
+            return
+        }
+
         saving = true
         defer { saving = false }
         do {
-            let item = try await NetworkManager.shared.addWish(
+            let saved = try await NetworkManager.shared.saveWish(
+                id: item?.id,
                 name: trimmedName,
                 note: note.trimmingCharacters(in: .whitespacesAndNewlines),
-                url: url?.absoluteString,
-                price: enteredPrice.isEmpty ? nil : price
+                url: url?.absoluteString ?? existingURL,
+                price: price,
+                imageURL: photoURL?.absoluteString
             )
-            onAdd(item)
+            onAdd(saved)
         } catch {
             message = error.localizedDescription
         }

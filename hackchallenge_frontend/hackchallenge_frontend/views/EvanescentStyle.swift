@@ -13,6 +13,9 @@ enum EvanescentStyle {
     static let fieldBorder = color(0xE5D6D1, dark: 0x574A55)
     static let button = color(0x1D1B2C, dark: 0xEFE9F5)
     static let buttonText = color(0xFFFFFF, dark: 0x1D1B2C)
+    static let ideaInk = color(0x933C54, dark: 0xF4A6BB)
+    static let ideaBackground = color(0xF4E8EB, dark: 0x452B36)
+    static let ideaButton = color(0x933C54, dark: 0x99435A)
     static let calendarSelection = color(0xC0A7D8)
     static let calendarSelectionText = color(0x1D1B2C)
 

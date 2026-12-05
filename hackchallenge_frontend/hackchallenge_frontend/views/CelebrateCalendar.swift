@@ -155,7 +155,7 @@ struct OccasionGiftLink: View {
 
     var body: some View {
         NavigationLink {
-            GiftRecipientView(occasion: occasion)
+            OccasionDestination(occasion: occasion)
         } label: {
             HStack(spacing: 12) {
                 OccasionMark(kind: occasion.kind)
@@ -164,6 +164,20 @@ struct OccasionGiftLink: View {
                     Text(occasion.displayDate).font(.subheadline).foregroundStyle(.secondary)
                 }
             }
+        }
+    }
+}
+
+struct OccasionDestination: View {
+    let occasion: UpcomingDate
+
+    var body: some View {
+        if let eventID = occasion.eventID {
+            EventDetailView(eventID: eventID)
+        } else if occasion.kind == "birthday", let personID = occasion.personID {
+            GiftPlanView(personID: personID)
+        } else {
+            GiftRecipientView(occasion: occasion)
         }
     }
 }

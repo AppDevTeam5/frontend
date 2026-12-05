@@ -20,9 +20,11 @@ struct FriendProfileView: View {
                     }
                 }
 
-                if friend.personID != nil {
-                    Button("Get gift ideas", systemImage: "sparkles") { showingIdeas = true }
-                        .buttonStyle(.borderedProminent)
+                if let personID = friend.personID {
+                    ViewThatFits(in: .horizontal) {
+                        HStack { planningButtons(personID: personID) }
+                        VStack(alignment: .leading) { planningButtons(personID: personID) }
+                    }
                 }
 
                 if let message {
@@ -51,6 +53,18 @@ struct FriendProfileView: View {
                 GiftIdeasView(personID: personID, name: friend.name)
             }
         }
+    }
+
+    @ViewBuilder
+    private func planningButtons(personID: Int) -> some View {
+        Button("Get gift ideas", systemImage: "sparkles") { showingIdeas = true }
+            .buttonStyle(.borderedProminent)
+        NavigationLink {
+            GiftPlanView(personID: personID)
+        } label: {
+            Label("Gift plan", systemImage: "gift")
+        }
+        .buttonStyle(.bordered)
     }
 
     private func loadWishlist() async {
@@ -86,8 +100,7 @@ struct FriendProfileView: View {
 
     private func wishlistRow(_ item: WishlistModel.Item) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            RoundedRectangle(cornerRadius: 7).fill(Color(.systemGray5))
-                .frame(width: 58, height: 64)
+            GiftPhoto(source: item.imageURL, size: 58)
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.name).font(.headline)
                 let price = item.price.map { "$\($0)" }

@@ -289,7 +289,7 @@ struct HomeView: View {
 
     private func occasionLink<Label: View>(_ date: UpcomingDate, @ViewBuilder label: () -> Label) -> some View {
         NavigationLink {
-            GiftRecipientView(occasion: date)
+            OccasionDestination(occasion: date)
                 .toolbarVisibility(.visible, for: .navigationBar)
         } label: {
             label()
@@ -297,7 +297,7 @@ struct HomeView: View {
         .buttonStyle(.plain)
         .accessibilityLabel(date.name)
         .accessibilityValue("\(date.shortDisplayDate), \(date.daysUntil) \(dayLabel(date.daysUntil))")
-        .accessibilityHint("Opens gift ideas for this occasion")
+        .accessibilityHint(date.eventID == nil ? "Opens gift planning" : "Opens event details")
     }
 
     private func dayLabel(_ count: Int) -> String {

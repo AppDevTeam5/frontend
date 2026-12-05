@@ -23,6 +23,11 @@ struct CelebrateView: View {
             .pickerStyle(.segmented)
             .listRowBackground(Color.clear)
 
+            NavigationLink {
+                EventsView { reload += 1 }
+            } label: {
+                Label("Events and invitations", systemImage: "envelope")
+            }
             if showingCalendar {
                 CelebrateCalendar(selectedDate: $selectedDate, reload: reload)
             } else {

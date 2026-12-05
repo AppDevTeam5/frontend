@@ -52,10 +52,13 @@ struct GiftIdea: Decodable, Identifiable {
     let title: String
     let price: Decimal?
     let reason: String
-    let fromWishlist: Bool?
+    var fromWishlist: Bool?
+    var status: String?
+    var plannedGiftID: Int?
 
     enum CodingKeys: String, CodingKey {
-        case id, title, price, reason
+        case id, title, price, reason, status
+        case plannedGiftID = "planned_gift_id"
         case fromWishlist = "from_wishlist"
     }
 }

@@ -46,6 +46,7 @@ struct MeView: View {
                 }
             }
             Section {
+                NavigationLink("Gift budget") { GiftBudgetView() }
                 Picker("Appearance", selection: $appearance) {
                     ForEach(AppAppearance.allCases, id: \.self) { option in
                         Text(option.rawValue).tag(option)

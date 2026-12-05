@@ -11,11 +11,13 @@ struct UpcomingDate: Decodable {
     let date: String
     let kind: String?
     let personID: Int?
+    let eventID: Int?
     private let daysLeft: Int?
 
     enum CodingKeys: String, CodingKey {
         case name, date, kind
         case personID = "person_id"
+        case eventID = "event_id"
         case daysLeft = "days_left"
     }
 

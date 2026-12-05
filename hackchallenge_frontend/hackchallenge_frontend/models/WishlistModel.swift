@@ -10,8 +10,20 @@ struct WishlistModel: Decodable {
         let price: Decimal?
         let note: String?
         let claim: String?
+        let imageURL: String?
+
+        enum CodingKeys: String, CodingKey {
+            case id, name, url, price, note, claim
+            case imageURL = "image_url"
+        }
 
         var productURL: URL? { WishlistModel.webURL(url) }
+    }
+
+    static func photoURL(_ value: String?) -> URL? {
+        guard let value, value.utf8.count <= 2048, !value.contains(where: \.isWhitespace),
+              let url = webURL(value), url.scheme?.lowercased() == "https" else { return nil }
+        return url
     }
 
     static func webURL(_ value: String?) -> URL? {

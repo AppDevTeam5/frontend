@@ -29,6 +29,12 @@ struct FriendsView: View {
             HStack {
                 Text("Friends").font(.title.bold())
                 Spacer()
+                NavigationLink {
+                    ContactsView()
+                } label: {
+                    Label("Contacts", systemImage: "person.crop.rectangle")
+                }
+                .buttonStyle(.bordered)
                 Button("Invite", systemImage: "person.badge.plus") { showingInvites = true }
                     .buttonStyle(.bordered)
             }

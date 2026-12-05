@@ -6,6 +6,7 @@ final class NetworkManager {
     static let shared = NetworkManager()
     private(set) var sessionToken: String?
     private(set) var userName = ""
+    private(set) var userID: Int?
 
     private init() {}
 
@@ -44,6 +45,7 @@ final class NetworkManager {
             if http.statusCode == 401, token == sessionToken {
                 sessionToken = nil
                 userName = ""
+                userID = nil
             }
             throw (try? JSONDecoder().decode(ServerError.self, from: data))
                 ?? ServerError(error: "Server returned HTTP \(http.statusCode).")
@@ -52,7 +54,7 @@ final class NetworkManager {
     }
 
     private struct Session: Decodable {
-        struct User: Decodable { let name: String }
+        struct User: Decodable { let name: String; let id: Int? }
         let user: User
         let session_token: String
     }
@@ -61,6 +63,7 @@ final class NetworkManager {
         let body = try JSONEncoder().encode(["email": email, "password": password])
         let session: Session = try await request("login/", method: "POST", body: body)
         userName = session.user.name
+        userID = session.user.id
         sessionToken = session.session_token
     }
 
@@ -76,6 +79,7 @@ final class NetworkManager {
         let body = try JSONEncoder().encode(registration)
         let session: Session = try await request("register/", method: "POST", body: body)
         userName = session.user.name
+        userID = session.user.id
         sessionToken = session.session_token
     }
 
@@ -132,14 +136,40 @@ final class NetworkManager {
         try await request("wishlist/")
     }
 
-    func addWish(name: String, note: String, url: String? = nil, price: Decimal? = nil) async throws -> WishlistModel.Item {
+    func addWish(name: String, note: String, url: String? = nil, price: Decimal? = nil,
+                 imageURL: String? = nil) async throws -> WishlistModel.Item {
+        try await saveWish(id: nil, name: name, note: note, url: url, price: price, imageURL: imageURL)
+    }
+
+    func saveWish(id: Int?, name: String, note: String, url: String?, price: Decimal?,
+                  imageURL: String?) async throws -> WishlistModel.Item {
         struct WishRequest: Encodable {
             let name: String
             let note: String
             let url: String?
             let price: Decimal?
+            let imageURL: String?
+
+            enum CodingKeys: String, CodingKey {
+                case name, note, url, price
+                case imageURL = "image_url"
+            }
+
+            func encode(to encoder: Encoder) throws {
+                var values = encoder.container(keyedBy: CodingKeys.self)
+                try values.encode(name, forKey: .name)
+                try values.encode(note, forKey: .note)
+                try values.encode(url, forKey: .url)
+                try values.encode(price, forKey: .price)
+                try values.encode(imageURL, forKey: .imageURL)
+            }
         }
-        let body = try JSONEncoder().encode(WishRequest(name: name, note: note, url: url, price: price))
+        let body = try JSONEncoder().encode(
+            WishRequest(name: name, note: note, url: url, price: price, imageURL: imageURL)
+        )
+        if let id {
+            return try await request("wishlist/\(id)/", method: "PATCH", body: body)
+        }
         return try await request("wishlist/", method: "POST", body: body)
     }
 
@@ -184,5 +214,123 @@ final class NetworkManager {
         struct NewDay: Encodable { let name: String; let date: String; let recurring: Bool }
         let day = NewDay(name: name, date: OccasionDate.key(for: date), recurring: recurring)
         return try await request("special-days/", method: "POST", body: JSONEncoder().encode(day))
+    }
+}
+
+extension NetworkManager {
+    func contacts() async throws -> [Contact] {
+        struct Reply: Decodable { let people: [Contact] }
+        let reply: Reply = try await request("people/")
+        return reply.people
+    }
+
+    func contact(id: Int) async throws -> Contact {
+        try await request("people/\(id)/")
+    }
+
+    func saveContact(_ details: ContactInput, id: Int? = nil) async throws -> Contact {
+        let body = try JSONEncoder().encode(details)
+        if let id {
+            return try await request("people/\(id)/", method: "PATCH", body: body)
+        }
+        return try await request("people/", method: "POST", body: body)
+    }
+
+    func deleteContact(id: Int) async throws {
+        let _: Contact = try await request("people/\(id)/", method: "DELETE")
+    }
+
+    func setContactBudget(id: Int, budget: Decimal?) async throws -> Contact {
+        let body = try JSONEncoder().encode(["budget": budget])
+        return try await request("people/\(id)/", method: "PATCH", body: body)
+    }
+
+    func saveGift(_ details: GiftInput, personID: Int, giftID: Int? = nil) async throws -> PlannedGift {
+        let body = try JSONEncoder().encode(details)
+        if let giftID {
+            return try await request("gifts/\(giftID)/", method: "PATCH", body: body)
+        }
+        return try await request("people/\(personID)/gifts/", method: "POST", body: body)
+    }
+
+    func deleteGift(id: Int) async throws {
+        let _: PlannedGift = try await request("gifts/\(id)/", method: "DELETE")
+    }
+
+    func budgetSummary(year: Int? = nil) async throws -> BudgetSummary {
+        let query = year.map { [URLQueryItem(name: "year", value: String($0))] } ?? []
+        return try await request("budget/", query: query)
+    }
+
+    func setYearlyBudget(_ budget: Decimal) async throws {
+        let body = try JSONEncoder().encode(["yearly_budget": budget])
+        let _: UserProfile = try await request("me/", method: "PATCH", body: body)
+    }
+
+    func savedGiftIdeas(personID: Int) async throws -> [GiftIdea] {
+        struct Reply: Decodable { let suggestions: [GiftIdea] }
+        let reply: Reply = try await request("people/\(personID)/suggestions/")
+        return reply.suggestions.filter { $0.status == "saved" }
+    }
+
+    func setIdeaStatus(id: Int, status: SuggestionStatus) async throws -> GiftIdea {
+        let body = try JSONEncoder().encode(["status": status])
+        return try await request("suggestions/\(id)/", method: "PATCH", body: body)
+    }
+
+    func planGift(ideaID: Int) async throws -> PlannedGift {
+        try await request("suggestions/\(ideaID)/to-gift/", method: "POST")
+    }
+
+    func events() async throws -> EventList {
+        try await request("events/")
+    }
+
+    func event(id: Int) async throws -> EventRecord {
+        try await request("events/\(id)/")
+    }
+
+    func saveEvent(_ details: EventInput, id: Int? = nil) async throws -> EventRecord {
+        let body = try JSONEncoder().encode(details)
+        if let id {
+            return try await request("events/\(id)/", method: "PATCH", body: body)
+        }
+        return try await request("events/", method: "POST", body: body)
+    }
+
+    func deleteEvent(id: Int) async throws {
+        let _: EventRecord = try await request("events/\(id)/", method: "DELETE")
+    }
+
+    func invitations() async throws -> [EventInvitation] {
+        struct Reply: Decodable { let invitations: [EventInvitation] }
+        let reply: Reply = try await request("invitations/")
+        return reply.invitations
+    }
+
+    func answerInvitation(id: Int, accept: Bool) async throws -> EventInvitation {
+        let action = accept ? "accept" : "decline"
+        return try await request("invitations/\(id)/\(action)/", method: "POST")
+    }
+
+    func inviteToEvent(eventID: Int, friendID: Int) async throws -> EventRecord.Guest {
+        let body = try JSONEncoder().encode(["user_id": friendID])
+        return try await request("events/\(eventID)/invitations/", method: "POST", body: body)
+    }
+
+    func cancelEventInvitation(eventID: Int, friendID: Int) async throws {
+        let _: EventRecord.Guest = try await request("events/\(eventID)/invitations/\(friendID)/", method: "DELETE")
+    }
+
+    func eventIdeas(eventID: Int, generate: Bool, refresh: Bool = false) async throws -> [GiftIdea] {
+        struct Reply: Decodable { let suggestions: [GiftIdea] }
+        let path = "events/\(eventID)/suggestions/"
+        if generate {
+            let body = try JSONEncoder().encode(["refresh": refresh])
+            let reply: Reply = try await request(path, method: "POST", body: body)
+            return reply.suggestions
+        }
+        let reply: Reply = try await request(path)
+        return reply.suggestions
     }
 }
