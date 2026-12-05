@@ -21,9 +21,21 @@ struct WishlistModel: Decodable {
     }
 
     static func photoURL(_ value: String?) -> URL? {
-        guard let value, value.utf8.count <= 2048, !value.contains(where: \.isWhitespace),
+        guard let value, value.unicodeScalars.count <= 500, !value.contains(where: \.isWhitespace),
               let url = webURL(value), url.scheme?.lowercased() == "https" else { return nil }
         return url
+    }
+
+    static func photoAssetName(_ value: String?) -> String? {
+        guard let value, value.range(of: #"^asset:[A-Za-z0-9_-]{1,64}$"#, options: .regularExpression) != nil else {
+            return nil
+        }
+        return String(value.dropFirst("asset:".count))
+    }
+
+    static func photoValue(_ value: String) -> String? {
+        if photoAssetName(value) != nil { return value }
+        return photoURL(value)?.absoluteString
     }
 
     static func webURL(_ value: String?) -> URL? {

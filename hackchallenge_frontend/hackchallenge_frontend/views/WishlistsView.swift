@@ -235,7 +235,7 @@ private struct AddWishView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                 }
-                if WishlistModel.photoURL(photo) != nil {
+                if WishlistModel.photoValue(photo) != nil {
                     GiftPhoto(source: photo, size: 72)
                 }
                 field("Name") {
@@ -329,8 +329,8 @@ private struct AddWishView: View {
         }
 
         let photoLink = photo.trimmingCharacters(in: .whitespacesAndNewlines)
-        let photoURL = WishlistModel.photoURL(photoLink)
-        guard photoLink.isEmpty || photoURL != nil else {
+        let photoValue = WishlistModel.photoValue(photoLink) ?? item?.imageURL.flatMap { $0 == photoLink ? $0 : nil }
+        guard photoLink.isEmpty || photoValue != nil else {
             message = "Enter an HTTPS image link."
             return
         }
@@ -344,7 +344,7 @@ private struct AddWishView: View {
                 note: note.trimmingCharacters(in: .whitespacesAndNewlines),
                 url: url?.absoluteString ?? existingURL,
                 price: price,
-                imageURL: photoURL?.absoluteString
+                imageURL: photoValue
             )
             onAdd(saved)
         } catch {

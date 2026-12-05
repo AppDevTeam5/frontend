@@ -174,7 +174,7 @@ private struct GiftEditor: View {
                     if let product = WishlistModel.webURL(url) {
                         Link("Open product link", destination: product)
                     }
-                    if WishlistModel.photoURL(image) != nil {
+                    if WishlistModel.photoValue(image) != nil {
                         GiftPhoto(source: image, size: 72)
                     }
                 }
@@ -219,17 +219,17 @@ private struct GiftEditor: View {
         let image = image.trimmingCharacters(in: .whitespacesAndNewlines)
         let amount = WishlistModel.price(from: price)
         let productURL = WishlistModel.webURL(product)
-        let photoURL = WishlistModel.photoURL(image)
+        let photoValue = WishlistModel.photoValue(image) ?? gift?.imageURL.flatMap { $0 == image ? $0 : nil }
         guard price.isEmpty || amount != nil else { error = "Enter a valid price."; return }
         let existingURL = gift?.url.flatMap { $0 == product ? $0 : nil }
         guard product.isEmpty || productURL != nil || existingURL != nil else {
             error = "Enter a valid product link."
             return
         }
-        guard image.isEmpty || photoURL != nil else { error = "Enter an HTTPS image link."; return }
+        guard image.isEmpty || photoValue != nil else { error = "Enter an HTTPS image link."; return }
         let input = GiftInput(
             name: name, price: amount, status: status, url: productURL?.absoluteString ?? existingURL,
-            image_url: photoURL?.absoluteString, date: status == .idea ? nil : OccasionDate.key(for: date)
+            image_url: photoValue, date: status == .idea ? nil : OccasionDate.key(for: date)
         )
         await perform {
             _ = try await NetworkManager.shared.saveGift(input, personID: personID, giftID: gift?.id)
@@ -260,19 +260,34 @@ struct GiftPhoto: View {
     let size: CGFloat
 
     var body: some View {
-        AsyncImage(url: WishlistModel.photoURL(source)) { phase in
-            if let photo = phase.image {
-                photo.resizable().scaledToFill()
-            } else {
-                Image("DesignWishGift").renderingMode(.template)
-                    .foregroundStyle(EvanescentStyle.muted)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(EvanescentStyle.blush)
+        photo
+            .frame(width: size, height: size)
+            .clipShape(.rect(cornerRadius: 10))
+            .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var photo: some View {
+        if let name = WishlistModel.photoAssetName(source), let bundled = UIImage(named: name) {
+            Image(uiImage: bundled).resizable().scaledToFill()
+        } else if let url = WishlistModel.photoURL(source) {
+            AsyncImage(url: url) { phase in
+                if let photo = phase.image {
+                    photo.resizable().scaledToFill()
+                } else {
+                    placeholder
+                }
             }
+        } else {
+            placeholder
         }
-        .frame(width: size, height: size)
-        .clipShape(.rect(cornerRadius: 10))
-        .accessibilityHidden(true)
+    }
+
+    private var placeholder: some View {
+        Image("DesignWishGift").renderingMode(.template)
+            .foregroundStyle(EvanescentStyle.muted)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(EvanescentStyle.blush)
     }
 }
 
