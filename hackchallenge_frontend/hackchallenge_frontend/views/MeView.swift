@@ -1,25 +1,41 @@
 import SwiftUI
 
 struct MeView: View {
+    @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .dark
     @State private var profile: UserProfile?
     @State private var hobbies = ""
+    @State private var giftNotes = ""
     @State private var loading = false
     @State private var saving = false
     @State private var message: String?
     private let api = NetworkManager.shared
 
+    private var hasChanges: Bool {
+        hobbies != (profile?.hobbies ?? "") || giftNotes != (profile?.additional_info ?? "")
+    }
+
     var body: some View {
         Form {
             if let profile {
-                Section("Your profile") {
-                    LabeledContent("Name", value: profile.name)
-                    TextField("Hobbies", text: $hobbies, axis: .vertical)
-                        .lineLimit(2...5)
-                        .disabled(loading || saving)
-                        .onChange(of: hobbies) { message = nil }
-                    Button("Save hobbies") { Task { await save() } }
-                        .disabled(loading || saving || hobbies == (profile.hobbies ?? ""))
+                Section {
+                    Label(profile.name, systemImage: "person.crop.circle")
+                        .font(.title2.bold())
                 }
+                Section {
+                    TextField("Hobbies and interests", text: $hobbies, axis: .vertical)
+                        .lineLimit(2...4)
+                        .onChange(of: hobbies) { message = nil }
+                    TextField("Something I’d love to try", text: $giftNotes, axis: .vertical)
+                        .lineLimit(2...4)
+                        .onChange(of: giftNotes) { message = nil }
+                } header: {
+                    Text("Your friend card")
+                } footer: {
+                    Text("Both answers are optional. Friends can see what you save on your card, and it can help tailor gift ideas.")
+                }
+                .disabled(loading || saving)
+                Button("Save profile") { Task { await save() } }
+                    .disabled(loading || saving || !hasChanges)
             } else if message == nil {
                 ProgressView("Loading profile…")
             }
@@ -29,12 +45,18 @@ struct MeView: View {
                     Button("Try again") { Task { await load() } }
                 }
             }
+            Section {
+                NavigationLink("Gift budget") { GiftBudgetView() }
+                Picker("Appearance", selection: $appearance) {
+                    ForEach(AppAppearance.allCases, id: \.self) { option in
+                        Text(option.rawValue).tag(option)
+                    }
+                }
+            }
         }
         .navigationTitle("Me")
         .task {
-            if !saving && (profile == nil || hobbies == (profile?.hobbies ?? "")) {
-                await load()
-            }
+            if !saving && (profile == nil || !hasChanges) { await load() }
         }
     }
 
@@ -45,8 +67,7 @@ struct MeView: View {
         do {
             let result = try await api.fetchProfile()
             try Task.checkCancellation()
-            profile = result
-            hobbies = result.hobbies ?? ""
+            fill(result)
         } catch {
             if !Task.isCancelled { message = error.localizedDescription }
         }
@@ -57,12 +78,16 @@ struct MeView: View {
         saving = true
         defer { saving = false }
         do {
-            let result = try await api.saveHobbies(hobbies)
-            profile = result
-            hobbies = result.hobbies ?? ""
-            message = "Hobbies saved."
+            fill(try await api.updateProfile(hobbies: hobbies, giftNotes: giftNotes))
+            message = "Profile saved."
         } catch {
             message = error.localizedDescription
         }
+    }
+
+    private func fill(_ result: UserProfile) {
+        profile = result
+        hobbies = result.hobbies ?? ""
+        giftNotes = result.additional_info ?? ""
     }
 }

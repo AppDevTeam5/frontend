@@ -10,17 +10,16 @@ import SwiftUI
 struct ContentView: View {
     var body: some View {
         if NetworkManager.shared.sessionToken == nil {
-            SignInView()
+            NavigationStack {
+                SignInView()
+                    .navigationTitle("Evanescent")
+            }
         } else {
             TabView {
-                Tab("Home", systemImage: "house") { HomeView() }
-                Tab("Friends", systemImage: "person.2") {
-                    NavigationStack {
-                        FriendsTab()
-                    }
-                }
+                Tab("Home", systemImage: "house") { NavigationStack { HomeView() } }
+                Tab("Friends", systemImage: "person.2") { NavigationStack { FriendsTab() } }
                 Tab("Celebrate", systemImage: "party.popper") { NavigationStack { CelebrateView() } }
-                Tab("Wishlists", systemImage: "gift") { WishlistsView() }
+                Tab("Wishlists", systemImage: "gift") { NavigationStack { WishlistsView() } }
                 Tab("Me", systemImage: "person") { NavigationStack { MeView() } }
             }
         }
@@ -35,7 +34,7 @@ private struct FriendsTab: View {
     var body: some View {
         Group {
             if let friends {
-                FriendsView(friendsModel: friends)
+                FriendsView(friendsModel: friends, onFriendsChanged: loadFriends)
                     .refreshable { await loadFriends() }
             } else if let message {
                 VStack {
