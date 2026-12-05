@@ -67,7 +67,8 @@ struct CelebrateCalendar: View {
     private var monthHeader: some View {
         HStack {
             Text(month.formatted(.dateTime.month(.wide).year()))
-                .font(.title2.bold())
+                .font(EvanescentStyle.font(22, .bold, relativeTo: .title2))
+                .foregroundStyle(EvanescentStyle.ink)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Button("Today") { selectedDate = .now }
@@ -84,13 +85,14 @@ struct CelebrateCalendar: View {
         let isSelected = calendar.isDate(day, inSameDayAs: selectedDate)
         let isToday = calendar.isDateInToday(day)
         let entries = occasions(on: day)
+        let dayText = isSelected ? EvanescentStyle.calendarSelectionText : (isToday ? Color.accentColor : .primary)
         return Button {
             selectedDate = day
         } label: {
             VStack(spacing: 4) {
                 Text(day, format: .dateTime.day())
                     .font(.subheadline.weight(isSelected || isToday ? .bold : .regular))
-                    .foregroundStyle(isSelected || isToday ? Color.accentColor : Color.primary)
+                    .foregroundStyle(dayText)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 HStack(spacing: 3) {
@@ -103,7 +105,10 @@ struct CelebrateCalendar: View {
                 .accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(isSelected ? Color.accentColor.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 10))
+            .background(
+                isSelected ? EvanescentStyle.calendarSelection : .clear,
+                in: RoundedRectangle(cornerRadius: 10)
+            )
             .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
@@ -163,7 +168,7 @@ struct OccasionGiftLink: View {
     }
 }
 
-private struct GiftRecipientView: View {
+struct GiftRecipientView: View {
     let occasion: UpcomingDate
     @State private var friends: [FriendsModel.Friend]?
     @State private var recipient: FriendsModel.Friend?
@@ -190,6 +195,7 @@ private struct GiftRecipientView: View {
             }
         }
         .navigationTitle("Who’s it for?")
+        .toolbarVisibility(.visible, for: .navigationBar)
         .sheet(item: $recipient) { friend in
             if let personID = friend.personID {
                 GiftIdeasView(personID: personID, name: friend.name,

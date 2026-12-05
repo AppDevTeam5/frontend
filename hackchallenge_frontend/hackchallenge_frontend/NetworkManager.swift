@@ -64,14 +64,16 @@ final class NetworkManager {
         sessionToken = session.session_token
     }
 
-    func register(email: String, password: String) async throws {
+    func register(email: String, password: String, name: String, birthMonth: Int, birthDay: Int) async throws {
         struct Registration: Encodable {
             let email, password, name: String
-            let birth_month = 1
-            let birth_day = 1
+            let birth_month, birth_day: Int
         }
-        let name = email.components(separatedBy: "@").first ?? email
-        let body = try JSONEncoder().encode(Registration(email: email, password: password, name: name))
+        let registration = Registration(
+            email: email, password: password, name: name,
+            birth_month: birthMonth, birth_day: birthDay
+        )
+        let body = try JSONEncoder().encode(registration)
         let session: Session = try await request("register/", method: "POST", body: body)
         userName = session.user.name
         sessionToken = session.session_token
@@ -130,8 +132,14 @@ final class NetworkManager {
         try await request("wishlist/")
     }
 
-    func addWish(name: String, note: String) async throws -> WishlistModel.Item {
-        let body = try JSONEncoder().encode(["name": name, "note": note])
+    func addWish(name: String, note: String, url: String? = nil, price: Decimal? = nil) async throws -> WishlistModel.Item {
+        struct WishRequest: Encodable {
+            let name: String
+            let note: String
+            let url: String?
+            let price: Decimal?
+        }
+        let body = try JSONEncoder().encode(WishRequest(name: name, note: note, url: url, price: price))
         return try await request("wishlist/", method: "POST", body: body)
     }
 

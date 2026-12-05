@@ -11,13 +11,27 @@ struct UpcomingDate: Decodable {
     let date: String
     let kind: String?
     let personID: Int?
+    private let daysLeft: Int?
 
     enum CodingKeys: String, CodingKey {
         case name, date, kind
         case personID = "person_id"
+        case daysLeft = "days_left"
     }
 
     var displayDate: String { OccasionDate.label(for: date) }
+
+    var shortDisplayDate: String {
+        OccasionDate.date(from: date)?.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) ?? date
+    }
+
+    var daysUntil: Int {
+        if let daysLeft { return max(0, daysLeft) }
+        guard let target = OccasionDate.date(from: date) else { return 0 }
+        let calendar = Calendar.current
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: .now), to: target).day
+        return max(0, days ?? 0)
+    }
 }
 
 struct SpecialDay: Decodable, Identifiable {

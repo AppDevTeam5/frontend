@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct MeView: View {
+    @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .dark
     @State private var profile: UserProfile?
     @State private var hobbies = ""
     @State private var giftNotes = ""
@@ -42,6 +43,13 @@ struct MeView: View {
                 Text(message)
                 if profile == nil {
                     Button("Try again") { Task { await load() } }
+                }
+            }
+            Section {
+                Picker("Appearance", selection: $appearance) {
+                    ForEach(AppAppearance.allCases, id: \.self) { option in
+                        Text(option.rawValue).tag(option)
+                    }
                 }
             }
         }

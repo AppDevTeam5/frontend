@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct CelebrateView: View {
+    var showsBackButton = false
     @State private var showingCalendar = true
     @State private var selectedDate = Date.now
     @State private var addingDay = false
@@ -8,6 +9,13 @@ struct CelebrateView: View {
 
     var body: some View {
         List {
+            EvanescentHeader(title: "Celebrate", actionLabel: "Add date") {
+                addingDay = true
+            }
+            .listRowInsets(EdgeInsets(top: 12, leading: 20, bottom: 7, trailing: 20))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+
             Picker("View", selection: $showingCalendar) {
                 Text("Calendar").tag(true)
                 Text("Agenda").tag(false)
@@ -21,10 +29,11 @@ struct CelebrateView: View {
                 CelebrateAgenda(reload: reload)
             }
         }
-        .navigationTitle("Celebrate")
-        .toolbar {
-            Button("Add date", systemImage: "plus") { addingDay = true }
-        }
+        .scrollContentBackground(.hidden)
+        .background(EvanescentStyle.background.ignoresSafeArea())
+        .navigationTitle(showsBackButton ? "" : "Celebrate")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarVisibility(showsBackButton ? .visible : .hidden, for: .navigationBar)
         .sheet(isPresented: $addingDay) {
             AddSpecialDayView(date: showingCalendar ? selectedDate : .now) { day in
                 if let date = OccasionDate.date(from: day.date) { selectedDate = date }
@@ -107,7 +116,7 @@ private struct CelebrateAgenda: View {
     }
 }
 
-private struct AddSpecialDayView: View {
+struct AddSpecialDayView: View {
     let onSave: (SpecialDay) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
